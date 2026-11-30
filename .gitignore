@@ -1,9 +1,10 @@
-# encrypted logs, keys, certs and secrets never go in git
-server/data/
+__pycache__/
+.pytest_cache/
+# keys, certs and secrets never go in git
 *.pem
 *.key
 .env
-__pycache__/
-.pytest_cache/
+# decrypted output stays local
 log_encrypted.txt
 log_decrypted.txt
+*_decrypted.log

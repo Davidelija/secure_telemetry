@@ -1,5 +1,0 @@
-{% extends "base.html" %}
-{% block body %}
-<p class="error">{% if code == 401 %}Your session has ended. Please unlock again.{% elif code == 404 %}Not found.{% elif code == 405 %}That request is not allowed.{% elif code == 413 %}Request too large.{% else %}Something went wrong.{% endif %}</p>
-<p><a href="{{ url_for('index') }}">Back</a></p>
-{% endblock %}
