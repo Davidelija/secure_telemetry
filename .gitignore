@@ -1,0 +1,9 @@
+# encrypted logs, keys, certs and secrets never go in git
+server/data/
+*.pem
+*.key
+.env
+__pycache__/
+.pytest_cache/
+log_encrypted.txt
+log_decrypted.txt
