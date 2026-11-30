@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secure Telemetry</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="card">
+    <h1>Secure Telemetry</h1>
+
+    <section id="unlock">
+      <p class="muted">Enter the vehicle's VIN and password to see the logs they unlock.</p>
+      <form id="unlock-form" autocomplete="off">
+        <label for="vin">VIN</label>
+        <input id="vin" required minlength="17" maxlength="17"
+               pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" title="17 characters, no I, O or Q">
+        <label for="password">Password</label>
+        <input id="password" type="password" required minlength="12" maxlength="20">
+        <button type="submit" id="unlock-btn">Unlock logs</button>
+      </form>
+    </section>
+
+    <section id="results" hidden>
+      <p class="muted">Logs unlocked for <strong id="vin-label"></strong>. Each one is decrypted on the server when you download it.</p>
+      <ul id="file-list" class="files"></ul>
+      <button type="button" id="lock-btn" class="secondary">Lock</button>
+    </section>
+
+    <p id="message" role="status"></p>
+    <p id="last-call" class="call"></p>
+  </main>
+</body>
+</html>
