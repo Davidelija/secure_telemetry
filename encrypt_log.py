@@ -1,17 +1,17 @@
 """Encrypt a candump log offline into a stored log (format v2, see securelog.py).
 
 This does what the vehicle agent does, without a CAN bus or an upload:
-allowlisted frames are encrypted with AES-256-GCM under a key derived from the
+the frames are encrypted with AES-256-GCM under a key derived from the
 VIN and password, wrapped in a header and end message, framed as ISO-TP, and
 saved in encrypted_logs/ named by UTC time (e.g. 20261129T183005Z). An
 existing log is never overwritten.
 
-Usage: python encrypt_log.py VIN PASSWORD input [--all]
+Usage: python encrypt_log.py VIN PASSWORD input [--allowlist]
   VIN       17 characters, letters A-Z (no I, O, Q) and digits
   PASSWORD  12-20 characters, or "-" to be asked without echo (keeps it out of
             shell history)
   input     plain candump log, e.g. logs/log.txt
-  --all     keep every frame instead of only the allowlisted IDs
+  --allowlist  keep only the allowlisted CAN IDs (default: every frame)
 """
 import getpass
 import sys
@@ -38,13 +38,13 @@ def parse_args(argv, doc, min_files, max_files):
 
 def main():
     vin, password, (src,) = parse_args(sys.argv, __doc__, 1, 1)
-    keep_all = "--all" in sys.argv
+    only_allowed = "--allowlist" in sys.argv
     try:
         with open(src) as f:
             frames = list(read_candump(f.read()))
     except (OSError, LogError) as e:
         sys.exit(f"Error: cannot read {src}: {e}")
-    kept = [fr for fr in frames if keep_all or allowed(fr[1])]
+    kept = [fr for fr in frames if not only_allowed or allowed(fr[1])]
 
     LOG_DIR.mkdir(exist_ok=True)
     dst = LOG_DIR / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")

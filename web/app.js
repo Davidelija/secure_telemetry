@@ -55,29 +55,37 @@ function renderFiles(vin, files) {
     const li = document.createElement("li");
     const label = document.createElement("span");
     label.textContent = name;                       // textContent: never parsed as HTML
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.textContent = "Download";
-    btn.addEventListener("click", () => download(name));
-    li.append(label, btn);
+    const buttons = document.createElement("span");
+    buttons.className = "buttons";
+    for (const [text, kind] of [["Decrypted", "decrypted"], ["Encrypted", "encrypted"]]) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = text;
+      if (kind === "encrypted") btn.className = "secondary";
+      btn.addEventListener("click", () => download(name, kind));
+      buttons.append(btn);
+    }
+    li.append(label, buttons);
     list.append(li);
   }
   $("unlock").hidden = true;
   $("results").hidden = false;
 }
 
-async function download(name) {
+async function download(name, kind) {
   if (!creds) return;
+  const encrypted = kind === "encrypted";
   try {
-    const resp = await callApi(`/files/${encodeURIComponent(name)}`);
+    const path = `/files/${encodeURIComponent(name)}${encrypted ? "/encrypted" : ""}`;
+    const resp = await callApi(path);
     if (!resp.ok) { show(await errorText(resp), true); return; }
     const blob = await resp.blob();
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `${name}_decrypted.log`;
+    link.download = encrypted ? `${name}_encrypted.txt` : `${name}_decrypted.log`;
     link.click();
     URL.revokeObjectURL(link.href);
-    show(`Downloaded ${name}.`, false);
+    show(`Downloaded ${name} (${kind}).`, false);
   } catch {
     show("Could not reach the server.", true);
   }

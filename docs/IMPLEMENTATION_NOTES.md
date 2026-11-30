@@ -10,12 +10,13 @@ write-up.
 | `securelog.py`: one shared module for the key, log format, ISO-TP framing and allowlist | Jon's encrypt, decrypt and API each had their own copy of the parsing; now the format is defined once | Code review: clean separation |
 | Log format v2: header and end messages; every message's AAD = VIN + session ID + index | v1 had no AAD, so a duplicated, reordered, deleted or truncated message still decrypted. Now all of those fail the GCM tag | Denial scenarios |
 | Timestamps kept inside the encrypted frame | v1 dropped them; telemetry without time loses most of its value | Technical content |
-| CAN allowlist at the node (`ALLOWED_IDS`): EEC1, EEC2, CCVS, VD | Data minimization; request and diagnostic traffic such as PGN EA00 (`18EAFF31`) never leaves the vehicle | "Not all CAN messages need to be harvested" |
+| Every CAN frame is sent by default; `--allowlist` keeps only EEC1, EEC2, CCVS and VD | Sending everything lets the demo compare the decrypted download with the original log line for line. The allowlist shows data minimization: with it, request traffic such as PGN EA00 (`18EAFF31`) never leaves the vehicle | "Not all CAN messages need to be harvested" |
+| Encrypted download (`GET /files/{name}/encrypted`, "Encrypted" button) | Shows exactly what the server stores and what crossed the bus, next to the decrypted version. It needs the same VIN + password, because ciphertext handed to anyone is material for offline password guessing | Live demo; technical content |
 | `vehicle_agent.py`: ECU replay, node, real ISO-TP (can-isotp) and gateway on a python-can virtual bus, then HTTPS upload | Before, nothing travelled from the vehicle to the server | Deployable asset; real network traffic |
 | `ingest.py` on its own port with per-device upload tokens (SHA-256 stored only) | Uploads need their own credential, separate from the read password; the server can accept data without being able to read it | Separation of services; secret handling |
 | Upload replay rejected (SHA-256 of each upload remembered) | A captured upload cannot be resent | Denial scenarios |
 | `service_common.py`: security headers, rate limiting, request log with request IDs on both services | Same protections everywhere; the request log is the source for sequence diagrams and never contains a password or token | Code review; sequence diagrams |
-| Tests split into `unit/` (35), `integration/` (23), `regression/` (8) | The assignment asks for all three levels | pytest requirement |
+| Tests split into `unit/` (35), `integration/` (27), `regression/` (8) | The assignment asks for all three levels | pytest requirement |
 | `deploy/` scripts and `.gitignore` for `encrypted_logs/`, `instance/`, `run/`, certificates | Repeatable deployment; no secrets or server data in git | Deployment; code review |
 | Removed v1 logs from git (they stay on disk) | They cannot be opened by format v2 and server data does not belong in the repo | Code review |
 
@@ -34,9 +35,10 @@ to expect.
 
 | # | Step | Expected |
 | --- | --- | --- |
-| H1 | Agent uploads a trip: `python vehicle_agent.py --vin ... --server https://...:4107 --cacert cert.pem` | Kept 14 of 32 frames, `Upload: 201` |
+| H1 | Agent uploads a trip: `python vehicle_agent.py --vin ... --server https://...:4107 --cacert cert.pem --save bus.txt` | `Sending all 32`, 141+ ISO-TP frames, `Upload: 201` |
 | H2 | Web page: unlock with VIN + password | Trip listed, `200 OK` shown under the form |
-| H3 | Download the trip | Decrypted candump with timestamps; no `18EAFF31` in it |
+| H3 | Click **Decrypted** and **Encrypted** | Decrypted = `logs/log.txt` line for line; encrypted = only `700#`/`708#` ISO-TP frames, no CAN ID or data in the clear, identical to `bus.txt` |
+| H4 | (Optional) rerun H1 with `--allowlist` | Kept 14 of 32; that trip's decrypted download has no `18EAFF31` |
 | D1 | Agent with a made-up token | `401 Unknown device.` |
 | D2 | Re-send the same upload (`--save bus.txt`, then curl it again) | `409 This log was already uploaded.` |
 | D3 | Wrong password on the page | `401 Invalid VIN or password.` |
@@ -46,7 +48,7 @@ to expect.
 | D7 | Password in the URL: `/files?vin=...&password=...` | `401`: credentials are only read from the header |
 | D8 | Upload a malformed file | `400 Not a valid ISO-TP log.` with no stack trace |
 
-Run `pytest -q` live at the end: 66 tests, all levels.
+Run `pytest -q` live at the end: 70 tests, all levels.
 
 ## 4. Capturing traffic for the sequence diagrams
 
@@ -91,8 +93,9 @@ Run `pytest -q` live at the end: 66 tests, all levels.
   or grow without bound. Fine for a prototype.
 * **The in-vehicle bus is unauthenticated.** Anything on the bus can inject
   frames before the node; the real-world fix is AUTOSAR SecOC.
-* **Allowlist by exact 29-bit ID.** A J1939 filter should match on PGN and
-  ignore priority and source address.
+* **Every frame is sent by default.** Good for the demo, but a deployment would
+  turn the allowlist on. The allowlist matches exact 29-bit IDs; a J1939 filter
+  should match on PGN and ignore priority and source address.
 
 ## 7. How the requirements changed once the prototype worked
 

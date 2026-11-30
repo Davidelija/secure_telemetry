@@ -15,12 +15,28 @@ def test_lists_only_the_logs_this_vin_and_password_open(api_client, dirs):
     assert resp.json() == {"vin": VIN, "files": ["mine"]}
 
 
-def test_download_returns_the_allowlisted_frames_with_timestamps(api_client, dirs):
+def test_download_returns_the_frames_with_timestamps(api_client, dirs):
     put(dirs, "mine", stored_text())
     resp = get(api_client, "/files/mine")
     assert resp.status_code == 200
     assert resp.text.splitlines() == [format_frame(*f) for f in sample_frames()]
     assert "attachment" in resp.headers["content-disposition"]
+
+
+def test_encrypted_download_returns_the_stored_log_unchanged(api_client, dirs):
+    text = stored_text()
+    put(dirs, "mine", text)
+    resp = get(api_client, "/files/mine/encrypted")
+    assert resp.status_code == 200 and resp.text == text
+    assert "_encrypted.txt" in resp.headers["content-disposition"]
+
+
+def test_encrypted_download_needs_the_same_vin_and_password(api_client, dirs):
+    put(dirs, "mine", stored_text())
+    put(dirs, "theirs", stored_text(OTHER_VIN, OTHER_PASSWORD))
+    assert get(api_client, "/files/mine/encrypted", password="wrongpassword1").status_code == 401
+    assert get(api_client, "/files/theirs/encrypted").status_code == 401
+    assert get(api_client, "/files/mine/encrypted", password=None).status_code == 401
 
 
 def test_web_page_is_served_with_a_strict_policy(api_client):

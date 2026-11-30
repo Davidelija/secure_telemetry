@@ -3,8 +3,8 @@
 One run = one trip uploaded:
   1. ECU     replays a candump log onto a CAN bus (python-can "virtual"
              interface, so no sudo or kernel vcan module is needed).
-  2. Node    listens on the bus, keeps only allowlisted CAN IDs
-             (securelog.ALLOWED_IDS) and encrypts the trip with AES-256-GCM
+  2. Node    listens on the bus and encrypts every frame it sees (or, with
+             --allowlist, only securelog.ALLOWED_IDS) with AES-256-GCM
              (format v2: header, frames, end; VIN + session + index as AAD).
   3. ISO-TP  the node sends each encrypted message to the gateway over ISO-TP
              (can-isotp, tx 0x700 / rx 0x708) on the same bus.
@@ -19,6 +19,7 @@ Secrets come from the environment (never the command line):
   DEVICE_TOKEN       the upload token from tools/provision_device.py (asked for if unset)
 Options:
   --save FILE        also write the recorded bus frames to FILE
+  --allowlist        send only the allowlisted CAN IDs instead of every frame
   --insecure         skip certificate checking (local testing only)
 """
 import argparse
@@ -45,8 +46,11 @@ def _drain(bus, out):
             out.append(f"{CHANNEL} {msg.arbitration_id:03X}#{bytes(msg.data).hex().upper()}")
 
 
-def record_trip(vin, password, candump_text):
-    """Run ECU -> node -> ISO-TP -> gateway on a virtual bus. Returns (wire_text, stats)."""
+def record_trip(vin, password, candump_text, allowlist=False):
+    """Run ECU -> node -> ISO-TP -> gateway on a virtual bus. Returns (wire_text, stats).
+
+    By default every frame on the bus is sent; allowlist=True keeps only ALLOWED_IDS.
+    """
     frames = list(read_candump(candump_text))
     buses = [can.Bus(interface="virtual", channel=BUS_CHANNEL) for _ in range(5)]
     ecu, node_rx, node_tx, gateway, sniffer = buses
@@ -58,13 +62,13 @@ def record_trip(vin, password, candump_text):
     rx.start()
     wire, kept, dropped = [], [], {}
     try:
-        # 1 + 2: the ECU puts the trip on the bus; the node keeps allowlisted frames
+        # 1 + 2: the ECU puts the trip on the bus; the node keeps every frame (or the allowlist)
         for ts, can_id, ext, data in frames:
             ecu.send(can.Message(arbitration_id=can_id, is_extended_id=ext, data=data, timestamp=ts))
             msg = node_rx.recv(timeout=1)
             if msg is None:
                 raise RuntimeError("node did not see a frame on the bus")
-            if allowed(msg.arbitration_id):
+            if not allowlist or allowed(msg.arbitration_id):
                 kept.append((ts, msg.arbitration_id, msg.is_extended_id, bytes(msg.data)))
             else:
                 dropped[msg.arbitration_id] = dropped.get(msg.arbitration_id, 0) + 1
@@ -103,6 +107,7 @@ def main():
     p.add_argument("--cacert", help="server certificate to trust (self-signed)")
     p.add_argument("--insecure", action="store_true", help="do not check the certificate")
     p.add_argument("--save", help="also write the recorded bus frames here")
+    p.add_argument("--allowlist", action="store_true", help="send only the allowlisted CAN IDs")
     a = p.parse_args()
 
     vin = a.vin.upper()
@@ -112,13 +117,16 @@ def main():
         sys.exit("Error: VIN must be 17 characters (no I, O, Q) and the password 12-20 characters.")
     try:
         with open(a.log) as f:
-            wire_text, stats = record_trip(vin, password, f.read())
+            wire_text, stats = record_trip(vin, password, f.read(), a.allowlist)
     except (OSError, LogError, RuntimeError) as e:
         sys.exit(f"Error: {e}")
 
-    names = ", ".join(f"{i:08X} x{n}" for i, n in sorted(stats["dropped"].items())) or "none"
-    print(f"Bus: {stats['frames_on_bus']} frames. Kept {stats['kept']} "
-          f"({', '.join(ALLOWED_IDS.values())}). Dropped: {names}.")
+    if a.allowlist:
+        names = ", ".join(f"{i:08X} x{n}" for i, n in sorted(stats["dropped"].items())) or "none"
+        print(f"Bus: {stats['frames_on_bus']} frames. Kept {stats['kept']} "
+              f"({', '.join(ALLOWED_IDS.values())}). Dropped: {names}.")
+    else:
+        print(f"Bus: {stats['frames_on_bus']} frames. Sending all {stats['kept']}.")
     print(f"ISO-TP: {stats['isotp_frames']} frames recorded between node and gateway.")
     if a.save:
         with open(a.save, "w", newline="\n") as f:

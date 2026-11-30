@@ -8,7 +8,9 @@ being able to open a file is the only proof of access.
 
 Endpoints (the password always goes in the X-Password header, never the URL):
   GET /files?vin=VIN          the logs this VIN + password open
-  GET /files/{name}?vin=VIN   one of those logs, decrypted to candump text
+  GET /files/{name}?vin=VIN            one of those logs, decrypted to candump text
+  GET /files/{name}/encrypted?vin=VIN  the same log exactly as stored (ISO-TP frames,
+                                       ciphertext), for comparing the two
   GET /                       the web page (web/), which calls the two above
 
 Denials: a wrong password, an unknown VIN, a VIN with no logs and a log that
@@ -77,18 +79,36 @@ def list_files(request: Request, vin: Annotated[str, Query(max_length=17)],
     return {"vin": vin, "files": names}
 
 
-@app.get("/files/{name}")
-def download(request: Request, name: str, vin: Annotated[str, Query(max_length=17)],
-             x_password: Annotated[str, Header()] = "") -> PlainTextResponse:
-    ip = client_ip(request)
-    vin, key = credentials(vin, x_password, ip)
+def owned_log(name, vin, key, ip):
+    """(path, decrypted lines) for a stored log this VIN + key opens, else 401."""
     path = (securelog.LOG_DIR / name).resolve()
     inside = path.parent == securelog.LOG_DIR.resolve() and path.is_file()
     lines = try_open(key, vin, path) if inside else None
     if lines is None:
         deny(ip)       # missing, someone else's or altered: same answer, no hints
+    return path, lines
+
+
+@app.get("/files/{name}")
+def download(request: Request, name: str, vin: Annotated[str, Query(max_length=17)],
+             x_password: Annotated[str, Header()] = "") -> PlainTextResponse:
+    ip = client_ip(request)
+    vin, key = credentials(vin, x_password, ip)
+    _, lines = owned_log(name, vin, key, ip)
     return PlainTextResponse("\n".join(lines) + "\n", headers={
         "Content-Disposition": f'attachment; filename="{name}_decrypted.log"'})
+
+
+@app.get("/files/{name}/encrypted")
+def download_encrypted(request: Request, name: str, vin: Annotated[str, Query(max_length=17)],
+                       x_password: Annotated[str, Header()] = "") -> PlainTextResponse:
+    """The stored ciphertext. Same check as the decrypted download: handing it to
+    anyone would give them material for offline password guessing."""
+    ip = client_ip(request)
+    vin, key = credentials(vin, x_password, ip)
+    path, _ = owned_log(name, vin, key, ip)
+    return PlainTextResponse(path.read_text(encoding="ascii"), headers={
+        "Content-Disposition": f'attachment; filename="{name}_encrypted.txt"'})
 
 
 if WEB_DIR.is_dir():   # mounted last so the API routes above take priority
