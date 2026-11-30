@@ -19,6 +19,7 @@ Run:   uvicorn api:app --host 0.0.0.0 --port 4106
 HTTPS: add --ssl-certfile cert.pem --ssl-keyfile key.pem (files outside the repo)
 Call:  curl -H "X-Password: PASSWORD" "http://127.0.0.1:4106/files?vin=VIN"
 """
+import mimetypes
 import time
 from pathlib import Path
 from typing import Annotated
@@ -37,6 +38,11 @@ GENERIC = "Invalid VIN or password."
 MAX_FAILS = 5          # failed attempts per client ...
 FAIL_WINDOW = 300      # ... per this many seconds
 WEB_DIR = Path(__file__).resolve().parent / "web"
+
+# Windows can map .js to text/plain in its registry; browsers then refuse to
+# run the page's script (we send nosniff). Pin the types we serve.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
 
 app = FastAPI(title="Secure telemetry", docs_url=None, redoc_url=None, openapi_url=None)
 _fails: dict[str, list[float]] = {}   # client ip -> times of recent failures

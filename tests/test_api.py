@@ -147,3 +147,8 @@ def test_password_never_appears_in_responses(client):
 def test_api_docs_are_not_exposed(client):
     assert client.get("/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404
+
+
+def test_script_and_styles_are_served_with_types_browsers_will_run(client):
+    assert client.get("/app.js").headers["content-type"].startswith("text/javascript")
+    assert client.get("/style.css").headers["content-type"].startswith("text/css")
