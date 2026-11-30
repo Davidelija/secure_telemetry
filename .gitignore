@@ -1,9 +1,14 @@
 __pycache__/
 .pytest_cache/
+.venv/
 # keys, certs and secrets never go in git
 *.pem
 *.key
 .env
+# server state: uploaded logs, device token hashes, request logs
+encrypted_logs/
+instance/
+run/
 # decrypted output stays local
 log_encrypted.txt
 log_decrypted.txt
