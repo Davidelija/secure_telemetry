@@ -8,6 +8,8 @@ message back to its original CAN frame, written as "channel ID#data"
 Usage: python decrypt_log.py VIN PASSWORD [input] [output]
   VIN       17 characters, letters A-Z (no I, O, Q) and digits
   PASSWORD  12-20 characters
+  input     file name in encrypted_logs/ (default log_encrypted.txt)
+  output    plain candump log (default log_decrypted.txt)
 """
 import struct
 import sys
@@ -15,7 +17,7 @@ import sys
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from encrypt_log import NONCE_LEN, TX_ID, LINE_RE, derive_key, parse_args
+from encrypt_log import LOG_DIR, NONCE_LEN, TX_ID, LINE_RE, derive_key, parse_args
 
 
 def reassemble(lines):
@@ -57,6 +59,7 @@ def main():
     if len(argv) <= 4:
         argv[4:] = ["log_decrypted.txt"]
     vin, password, src, dst = parse_args(argv)
+    src = LOG_DIR / src
     aesgcm = AESGCM(derive_key(vin, password))
 
     out = []

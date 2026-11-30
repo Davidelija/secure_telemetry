@@ -11,15 +11,21 @@ receiver's flow control.
 The AES key is derived from the VIN and password with PBKDF2-HMAC-SHA256
 (VIN as salt), so the same VIN + password decrypts the log; no key file.
 
+The output is saved in encrypted_logs/ next to this script, which is where
+api.py looks for logs.
+
 Usage: python encrypt_log.py VIN PASSWORD [input] [output]
   VIN       17 characters, letters A-Z (no I, O, Q) and digits
   PASSWORD  12-20 characters
+  input     plain candump log (default log.txt)
+  output    file name in encrypted_logs/ (default log_encrypted.txt)
 """
 import hashlib
 import os
 import re
 import struct
 import sys
+from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -30,6 +36,7 @@ NONCE_LEN = 12
 TX_ID, RX_ID = 0x700, 0x708
 PAD = 0x00
 CHANNEL = "can1"
+LOG_DIR = Path(__file__).resolve().parent / "encrypted_logs"
 
 # Optional "(timestamp)" prefix, then channel and ID#data. Input timestamps
 # are accepted but ignored; output logs have none.
@@ -84,6 +91,8 @@ def parse_args(argv):
 
 def main():
     vin, password, src, dst = parse_args(sys.argv)
+    dst = LOG_DIR / dst
+    dst.parent.mkdir(parents=True, exist_ok=True)
     aesgcm = AESGCM(derive_key(vin, password))
 
     out, count = [], 0
