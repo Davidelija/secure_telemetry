@@ -12,19 +12,22 @@ The AES key is derived from the VIN and password with PBKDF2-HMAC-SHA256
 (VIN as salt), so the same VIN + password decrypts the log; no key file.
 
 The output is saved in encrypted_logs/ next to this script, which is where
-api.py looks for logs.
+api.py looks for logs. It is named by the UTC time it was saved, ISO 8601 to
+the second with no extension, e.g. 20261129T183005Z. That is ISO's basic
+format; the extended one (2026-11-29T18:30:05Z) has colons, which Windows
+file names can't contain. An existing log is never overwritten.
 
-Usage: python encrypt_log.py VIN PASSWORD [input] [output]
+Usage: python encrypt_log.py VIN PASSWORD input
   VIN       17 characters, letters A-Z (no I, O, Q) and digits
   PASSWORD  12-20 characters
-  input     plain candump log (default log.txt)
-  output    file name in encrypted_logs/ (default log_encrypted.txt)
+  input     plain candump log, e.g. log.txt
 """
 import hashlib
 import os
 import re
 import struct
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -75,24 +78,22 @@ def derive_key(vin, password):
                                KDF_ITERATIONS, dklen=32)
 
 
-def parse_args(argv):
-    if len(argv) < 3:
-        sys.exit("Usage:" + __doc__.split("Usage:")[1].rstrip())
+def parse_args(argv, doc, min_files, max_files):
+    """Check VIN and PASSWORD; return them and the file arguments after them."""
+    files = argv[3:]
+    if len(argv) < 3 or not min_files <= len(files) <= max_files:
+        sys.exit("Usage:" + doc.split("Usage:")[1].rstrip())
     vin, password = argv[1].upper(), argv[2]
     if not VIN_RE.fullmatch(vin):
         sys.exit("Error: VIN must be 17 characters, A-Z (no I, O, Q) and 0-9.")
     if not PW_MIN <= len(password) <= PW_MAX:
         sys.exit(f"Error: password must be {PW_MIN}-{PW_MAX} characters "
                  f"(got {len(password)}).")
-    src = argv[3] if len(argv) > 3 else "log.txt"
-    dst = argv[4] if len(argv) > 4 else "log_encrypted.txt"
-    return vin, password, src, dst
+    return vin, password, files
 
 
 def main():
-    vin, password, src, dst = parse_args(sys.argv)
-    dst = LOG_DIR / dst
-    dst.parent.mkdir(parents=True, exist_ok=True)
+    vin, password, (src,) = parse_args(sys.argv, __doc__, 1, 1)
     aesgcm = AESGCM(derive_key(vin, password))
 
     out, count = [], 0
@@ -106,8 +107,13 @@ def main():
                 out.append(f"{CHANNEL} {fid:03X}#{fdata.hex().upper()}")
             count += 1
 
-    with open(dst, "w", newline="\n") as f:
-        f.write("\n".join(out) + "\n")
+    LOG_DIR.mkdir(exist_ok=True)
+    dst = LOG_DIR / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    try:
+        with open(dst, "x", newline="\n") as f:  # "x": never overwrite a log
+            f.write("\n".join(out) + "\n")
+    except FileExistsError:
+        sys.exit(f"Error: {dst} already exists. Wait a second and run again.")
     print(f"{count} messages -> {len(out)} frames in {dst} (VIN {vin})")
 
 

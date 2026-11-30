@@ -5,10 +5,10 @@ skipped), rebuilds the AES key from the VIN and password, and decrypts each
 message back to its original CAN frame, written as "channel ID#data"
 (no timestamps).
 
-Usage: python decrypt_log.py VIN PASSWORD [input] [output]
+Usage: python decrypt_log.py VIN PASSWORD input [output]
   VIN       17 characters, letters A-Z (no I, O, Q) and digits
   PASSWORD  12-20 characters
-  input     file name in encrypted_logs/ (default log_encrypted.txt)
+  input     file name in encrypted_logs/, e.g. 20261129T183005Z
   output    plain candump log (default log_decrypted.txt)
 """
 import struct
@@ -53,13 +53,9 @@ def decrypt(aesgcm, blob):
 
 
 def main():
-    argv = sys.argv[:]
-    if len(argv) <= 3:
-        argv[3:] = ["log_encrypted.txt"]
-    if len(argv) <= 4:
-        argv[4:] = ["log_decrypted.txt"]
-    vin, password, src, dst = parse_args(argv)
-    src = LOG_DIR / src
+    vin, password, files = parse_args(sys.argv, __doc__, 1, 2)
+    src = LOG_DIR / files[0]
+    dst = files[1] if len(files) > 1 else "log_decrypted.txt"
     aesgcm = AESGCM(derive_key(vin, password))
 
     out = []
