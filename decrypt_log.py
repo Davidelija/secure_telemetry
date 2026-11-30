@@ -8,11 +8,13 @@ message back to its original CAN frame, written as "channel ID#data"
 Usage: python decrypt_log.py VIN PASSWORD input [output]
   VIN       17 characters, letters A-Z (no I, O, Q) and digits
   PASSWORD  12-20 characters
-  input     file name in encrypted_logs/, e.g. 20261129T183005Z
+  input     a file name in encrypted_logs/, e.g. 20261129T183005Z,
+            or a path to the file, e.g. encrypted_logs\20261129T183005Z
   output    plain candump log (default log_decrypted.txt)
 """
 import struct
 import sys
+from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -54,7 +56,11 @@ def decrypt(aesgcm, blob):
 
 def main():
     vin, password, files = parse_args(sys.argv, __doc__, 1, 2)
-    src = LOG_DIR / files[0]
+    src = Path(files[0])
+    if src.parent == Path("."):            # a bare name lives in encrypted_logs/
+        src = LOG_DIR / src
+    if not src.is_file():
+        sys.exit(f"Error: {src} not found.")
     dst = files[1] if len(files) > 1 else "log_decrypted.txt"
     aesgcm = AESGCM(derive_key(vin, password))
 
