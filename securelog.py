@@ -50,9 +50,10 @@ SESSION_LEN = 16
 _FRAME_HEAD = struct.Struct(">dIBB")   # timestamp, can_id, flags, dlc
 FLAG_EXTENDED = 0x01
 
-# Only these CAN IDs leave the vehicle (J1939, from logs/log.txt). Everything
-# else, including request/diagnostic traffic such as PGN EA00 (18EAFF31), is
-# dropped at the node and never stored.
+# Optional allowlist (vehicle_agent.py --allowlist). By default every frame is
+# sent so the decrypted download can be compared with the original log. With
+# the allowlist on, everything else, including request/diagnostic traffic such
+# as PGN EA00 (18EAFF31), is dropped at the node and never stored.
 ALLOWED_IDS = {
     0x0CF00400: "EEC1 engine speed",
     0x0CF00300: "EEC2 accelerator pedal",

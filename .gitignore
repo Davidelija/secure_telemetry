@@ -9,7 +9,9 @@ __pycache__/
 encrypted_logs/
 instance/
 run/
-# decrypted output stays local
+# downloads and recorded bus frames stay local
+bus*.txt
+*_encrypted.txt
 log_encrypted.txt
 log_decrypted.txt
 *_decrypted.log

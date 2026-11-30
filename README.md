@@ -1,13 +1,14 @@
 # Secure Telemetry
 
-A vehicle agent records CAN traffic, keeps only allowlisted signals, encrypts
-each trip with AES-256-GCM under a key derived from the VIN and a password,
+A vehicle agent records CAN traffic (every frame by default, or only an
+allowlist of signals with `--allowlist`), encrypts each trip with AES-256-GCM under a key derived from the VIN and a password,
 sends it over ISO-TP on the CAN bus to a gateway, and uploads it over HTTPS.
 The server stores only ciphertext. A stakeholder with the VIN and password can
-list and download the decrypted trips from a web page; everyone else is denied.
+list and download each trip, decrypted or exactly as stored (encrypted), from a
+web page; everyone else is denied.
 
 ```
-vehicle_agent.py  ECU -> node (allowlist, encrypt) -> ISO-TP -> gateway --HTTPS--> ingest.py (4107)
+vehicle_agent.py  ECU -> node (encrypt)           -> ISO-TP -> gateway --HTTPS--> ingest.py (4107)
                                                                                       |
                                                               encrypted_logs/ (ciphertext only)
                                                                                       |
@@ -17,9 +18,9 @@ browser (web/)  --HTTPS, X-Password header-->  api.py (4106)  -- decrypts on req
 | File | Purpose |
 | --- | --- |
 | `securelog.py` | Shared core: key derivation, log format v2, ISO-TP framing, CAN allowlist |
-| `vehicle_agent.py` | The deployable asset: bus replay, filter, encrypt, ISO-TP, upload |
+| `vehicle_agent.py` | The deployable asset: bus replay, encrypt (optional allowlist), ISO-TP, upload |
 | `ingest.py` | Upload service: device-token auth, validation, replay rejection |
-| `api.py` | Download service and web page: VIN + password, list, decrypt, download |
+| `api.py` | Download service and web page: VIN + password, list, download decrypted or encrypted |
 | `service_common.py` | Security headers, rate limiting, request log shared by both services |
 | `web/` | The VIN + password page; calls `api.py` with `fetch()` |
 | `encrypt_log.py`, `decrypt_log.py` | Offline tools for the same format |
@@ -32,7 +33,7 @@ browser (web/)  --HTTPS, X-Password header-->  api.py (4106)  -- decrypts on req
 
 ```
 pip install -r requirements.txt
-pytest -q                     # all 66
+pytest -q                     # all 70
 pytest -q tests/unit          # or one level at a time
 ```
 

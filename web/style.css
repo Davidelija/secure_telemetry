@@ -9,7 +9,8 @@ button:disabled { opacity: 0.6; cursor: default; }
 button.secondary { background: #eaeef2; color: #1f2328; }
 .files { list-style: none; padding: 0; margin: 12px 0 0; }
 .files li { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eaeef2; padding: 8px 0; font-family: ui-monospace, monospace; font-size: 14px; }
-.files li button { margin: 0; padding: 6px 12px; font-size: 13px; }
+.files li button { margin: 0 0 0 6px; padding: 6px 12px; font-size: 13px; }
+.buttons { white-space: nowrap; }
 .error { background: #ffebe9; color: #82071e; border: 1px solid #ffcecb; padding: 10px; border-radius: 6px; font-size: 14px; }
 .ok { color: #1a7f37; font-size: 14px; }
 .call { font-family: ui-monospace, monospace; font-size: 12px; color: #57606a; word-break: break-all; }

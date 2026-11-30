@@ -18,7 +18,7 @@ OTHER_VIN, OTHER_PASSWORD = "2T1BURHE0JC034461", "otherpassword1"
 SAMPLE = ROOT / "logs" / "log.txt"
 
 
-def sample_frames(only_allowed=True):
+def sample_frames(only_allowed=False):
     frames = list(read_candump(SAMPLE.read_text()))
     return [f for f in frames if not only_allowed or securelog.allowed(f[1])]
 
